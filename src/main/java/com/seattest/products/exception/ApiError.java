@@ -2,6 +2,7 @@ package com.seattest.products.exception;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 
 public class ApiError {
 
@@ -16,7 +17,7 @@ public class ApiError {
         this.status = status;
         this.error = error;
         this.message = message;
-        this.details = details;
+        this.details = List.copyOf(Objects.requireNonNullElse(details, List.of()));
     }
 
     public Instant getTimestamp() {

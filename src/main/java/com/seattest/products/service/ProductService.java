@@ -3,50 +3,47 @@ package com.seattest.products.service;
 import com.seattest.products.dto.CreateProductRequest;
 import com.seattest.products.exception.ProductNotFoundException;
 import com.seattest.products.model.Product;
+import com.seattest.products.repository.ProductRepository;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.PostConstruct;
 import java.math.BigDecimal;
-import java.util.Comparator;
 import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.stream.Collectors;
 
 @Service
 public class ProductService {
 
-    private final List<Product> productShelf = new CopyOnWriteArrayList<>();
-    private final AtomicLong nextId = new AtomicLong(0);
+    private final ProductRepository productRepository;
+    private final ProductInputSanitizer productInputSanitizer;
+
+    public ProductService(ProductRepository productRepository, ProductInputSanitizer productInputSanitizer) {
+        this.productRepository = productRepository;
+        this.productInputSanitizer = productInputSanitizer;
+    }
 
     @PostConstruct
     void seedShelf() {
-        add(new CreateProductRequest("Laptop", new BigDecimal("1299.00"), "Electronics"));
-        add(new CreateProductRequest("Standing Desk", new BigDecimal("499.50"), "Office"));
-        add(new CreateProductRequest("Coffee Grinder", new BigDecimal("89.90"), "Kitchen"));
-        add(new CreateProductRequest("Running Shoes", new BigDecimal("120.00"), "Sports"));
+        seed("Laptop", "1299.00", "Electronics");
+        seed("Standing Desk", "499.50", "Office");
+        seed("Coffee Grinder", "89.90", "Kitchen");
+        seed("Running Shoes", "120.00", "Sports");
+    }
+
+    private void seed(String name, String price, String category) {
+        add(new CreateProductRequest(name, new BigDecimal(price), category));
     }
 
     public List<Product> list() {
-        return productShelf.stream()
-                .sorted(Comparator.comparing(Product::getId))
-                .collect(Collectors.toList());
+        return productRepository.findAll();
     }
 
     public Product add(CreateProductRequest payload) {
-        Product item = new Product(
-                nextId.incrementAndGet(),
-                payload.getName().trim(),
-                payload.getPrice(),
-                payload.getCategory().trim()
-        );
-
-        productShelf.add(item);
-        return item;
+        ProductDraft draft = productInputSanitizer.sanitize(payload);
+        return productRepository.save(draft);
     }
 
     public void remove(Long id) {
-        boolean wasRemoved = productShelf.removeIf(item -> item.getId().equals(id));
+        boolean wasRemoved = productRepository.deleteById(id);
         if (!wasRemoved) {
             throw new ProductNotFoundException(id);
         }

@@ -1,129 +1,170 @@
-const uiBag = {
-    catalog: [],
+const state = {
+    products: [],
     query: ""
 };
 
-const cardRack = document.getElementById("cardsWrap");
-const totalLabel = document.getElementById("itemsCount");
-const flashMsg = document.getElementById("flashMsg");
-const formFeedback = document.getElementById("formFeedback");
-const addForm = document.getElementById("newItemForm");
-const searchBox = document.getElementById("searchBox");
-const quickAddBtn = document.getElementById("quickAddBtn");
-const clearSearchBtn = document.getElementById("clearSearchBtn");
-const cardTpl = document.getElementById("itemCardTpl");
-const submitBtn = addForm.querySelector("button[type='submit']");
+const dom = {
+    cardRack: document.getElementById("cardsWrap"),
+    totalLabel: document.getElementById("itemsCount"),
+    flashMessage: document.getElementById("flashMsg"),
+    formFeedback: document.getElementById("formFeedback"),
+    addForm: document.getElementById("newItemForm"),
+    searchBox: document.getElementById("searchBox"),
+    quickAddBtn: document.getElementById("quickAddBtn"),
+    clearSearchBtn: document.getElementById("clearSearchBtn"),
+    cardTemplate: document.getElementById("itemCardTpl")
+};
 
-const namePool = ["Mouse", "Headphones", "Notebook", "Desk Lamp", "Water Bottle", "Keyboard"];
-const categoryPool = ["Office", "Electronics", "Fitness", "Home", "Accessories", "Kitchen"];
+dom.submitBtn = dom.addForm?.querySelector("button[type='submit']");
 
-function showNotice(text, tone = "") {
-    flashMsg.textContent = text;
-    flashMsg.className = "catalog__status";
+const RANDOM_NAME_POOL = ["Mouse", "Headphones", "Notebook", "Desk Lamp", "Water Bottle", "Keyboard"];
+const RANDOM_CATEGORY_POOL = ["Office", "Electronics", "Fitness", "Home", "Accessories", "Kitchen"];
+const FORM_FIELD_IDS = ["nameField", "priceField", "categoryField"];
+
+const euroFormatter = new Intl.NumberFormat("en-IE", {
+    style: "currency",
+    currency: "EUR"
+});
+
+function assertRequiredDom() {
+    const requiredElements = [
+        "cardRack",
+        "totalLabel",
+        "flashMessage",
+        "formFeedback",
+        "addForm",
+        "searchBox",
+        "quickAddBtn",
+        "clearSearchBtn",
+        "cardTemplate",
+        "submitBtn"
+    ];
+
+    requiredElements.forEach(key => {
+        if (!dom[key]) {
+            throw new Error(`Missing required element: ${key}`);
+        }
+    });
+}
+
+function setCatalogMessage(message, tone = "") {
+    dom.flashMessage.textContent = message;
+    dom.flashMessage.className = "catalog__status";
     if (tone) {
-        flashMsg.classList.add(`catalog__status--${tone}`);
+        dom.flashMessage.classList.add(`catalog__status--${tone}`);
     }
 }
 
-function showFormMessage(text, tone = "") {
-    formFeedback.textContent = text;
-    formFeedback.className = "product-form__feedback";
+function setFormMessage(message, tone = "") {
+    dom.formFeedback.textContent = message;
+    dom.formFeedback.className = "product-form__feedback";
     if (tone) {
-        formFeedback.classList.add(`product-form__feedback--${tone}`);
+        dom.formFeedback.classList.add(`product-form__feedback--${tone}`);
     }
 }
 
 function setBusyState(isBusy) {
-    cardRack.setAttribute("aria-busy", isBusy ? "true" : "false");
-    quickAddBtn.disabled = isBusy;
-    submitBtn.disabled = isBusy;
+    dom.cardRack.setAttribute("aria-busy", isBusy ? "true" : "false");
+    dom.quickAddBtn.disabled = isBusy;
+    dom.submitBtn.disabled = isBusy;
 }
 
-function asMoney(amount) {
-    return new Intl.NumberFormat("en-IE", {
-        style: "currency",
-        currency: "EUR"
-    }).format(amount);
+function formatMoney(amount) {
+    return euroFormatter.format(amount);
 }
 
-function paintLoadingCards() {
-    cardRack.innerHTML = "";
+function normalizeSearchText(value) {
+    return String(value || "").trim().toLowerCase();
+}
+
+function getVisibleProducts() {
+    const searchTerm = normalizeSearchText(state.query);
+
+    if (!searchTerm) {
+        return [...state.products];
+    }
+
+    return state.products.filter(product => {
+        const name = normalizeSearchText(product.name);
+        const category = normalizeSearchText(product.category);
+        return name.includes(searchTerm) || category.includes(searchTerm);
+    });
+}
+
+function renderLoadingCards() {
+    dom.cardRack.innerHTML = "";
+
     for (let i = 0; i < 3; i += 1) {
         const item = document.createElement("li");
         item.className = "catalog__item catalog__item--ghost";
         item.setAttribute("aria-hidden", "true");
         item.innerHTML = '<div class="item-card item-card--ghost"><span class="item-card__ghost-line"></span><span class="item-card__ghost-line"></span><span class="item-card__ghost-pill"></span></div>';
-        cardRack.append(item);
+        dom.cardRack.append(item);
     }
 }
 
-function makeCard(item) {
-    const cardNode = cardTpl.content.firstElementChild.cloneNode(true);
-    const cardName = cardNode.querySelector(".item-card__name");
-    const cardCategory = cardNode.querySelector(".item-card__category");
-    const cardPrice = cardNode.querySelector(".item-card__price");
-    const cardArticle = cardNode.querySelector(".item-card");
+function createProductCard(product) {
+    const cardNode = dom.cardTemplate.content.firstElementChild.cloneNode(true);
+    const nameNode = cardNode.querySelector(".item-card__name");
+    const categoryNode = cardNode.querySelector(".item-card__category");
+    const priceNode = cardNode.querySelector(".item-card__price");
+    const cardNodeArticle = cardNode.querySelector(".item-card");
 
-    cardName.textContent = item.name;
-    cardCategory.textContent = item.category;
-    cardPrice.textContent = asMoney(item.price);
+    nameNode.textContent = product.name;
+    categoryNode.textContent = product.category;
+    priceNode.textContent = formatMoney(product.price);
 
-    const headingId = `item-name-${item.id}`;
-    cardName.id = headingId;
-    cardArticle.setAttribute("aria-labelledby", headingId);
+    const headingId = `item-name-${product.id}`;
+    nameNode.id = headingId;
+    cardNodeArticle.setAttribute("aria-labelledby", headingId);
 
-    const removeBtn = cardNode.querySelector("button");
-    removeBtn.setAttribute("aria-label", `Delete ${item.name} from product list`);
-    removeBtn.dataset.id = String(item.id);
+    const deleteButton = cardNode.querySelector("button");
+    deleteButton.dataset.id = String(product.id);
+    deleteButton.setAttribute("aria-label", `Delete ${product.name} from product list`);
 
     return cardNode;
 }
 
-function paintCards() {
-    const needle = uiBag.query.trim().toLowerCase();
-    const visibleItems = needle
-        ? uiBag.catalog.filter(item =>
-            item.name.toLowerCase().includes(needle) ||
-            item.category.toLowerCase().includes(needle)
-        )
-        : [...uiBag.catalog];
+function renderProducts() {
+    const visibleProducts = getVisibleProducts();
+    const searchTerm = normalizeSearchText(state.query);
 
-    totalLabel.textContent = `${visibleItems.length} item${visibleItems.length === 1 ? "" : "s"}`;
-    cardRack.innerHTML = "";
+    dom.totalLabel.textContent = `${visibleProducts.length} item${visibleProducts.length === 1 ? "" : "s"}`;
+    dom.cardRack.innerHTML = "";
 
-    if (visibleItems.length === 0) {
-        const emptyMsg = document.createElement("li");
-        emptyMsg.className = "catalog__empty";
-        emptyMsg.textContent = needle
+    if (visibleProducts.length === 0) {
+        const emptyState = document.createElement("li");
+        emptyState.className = "catalog__empty";
+        emptyState.textContent = searchTerm
             ? "No products match this filter."
             : "Your catalog is empty. Add a product to get started.";
-        cardRack.append(emptyMsg);
+        dom.cardRack.append(emptyState);
         return;
     }
 
-    visibleItems.forEach(item => {
-        cardRack.append(makeCard(item));
+    visibleProducts.forEach(product => {
+        dom.cardRack.append(createProductCard(product));
     });
 }
 
 function clearFieldState(input) {
     input.removeAttribute("aria-invalid");
-    input.removeAttribute("aria-describedby");
     input.closest(".product-form__field")?.classList.remove("product-form__field--invalid");
 }
 
-function markFieldInvalid(inputId) {
-    const field = document.getElementById(inputId);
+function markFieldInvalid(fieldId) {
+    const field = document.getElementById(fieldId);
     if (!field) {
         return;
     }
+
     field.setAttribute("aria-invalid", "true");
     field.closest(".product-form__field")?.classList.add("product-form__field--invalid");
 }
 
-function resetFieldStates() {
-    ["nameField", "priceField", "categoryField"].forEach(id => {
-        const field = document.getElementById(id);
+function resetFieldState() {
+    FORM_FIELD_IDS.forEach(fieldId => {
+        const field = document.getElementById(fieldId);
         if (field) {
             clearFieldState(field);
         }
@@ -148,42 +189,32 @@ function validateDraft(draft) {
     return issues;
 }
 
-async function pickApiMessage(response, fallbackText) {
+async function readApiErrorMessage(response, fallbackMessage) {
     try {
-        const body = await response.json();
-        return body.message || fallbackText;
-    } catch (err) {
-        return fallbackText;
+        const responseBody = await response.json();
+        return responseBody.message || fallbackMessage;
+    } catch (error) {
+        return fallbackMessage;
     }
 }
 
-async function loadItems() {
-    setBusyState(true);
-    showNotice("Loading products...", "info");
-    paintLoadingCards();
+const productApi = {
+    async list() {
+        const response = await fetch("/api/products", {
+            headers: {
+                "Accept": "application/json"
+            }
+        });
 
-    try {
-        const res = await fetch("/api/products");
-        if (!res.ok) {
-            throw new Error(await pickApiMessage(res, "Could not load products"));
+        if (!response.ok) {
+            throw new Error(await readApiErrorMessage(response, "Could not load products"));
         }
 
-        uiBag.catalog = await res.json();
-        paintCards();
-        showNotice("Catalog ready.", "info");
-    } catch (err) {
-        showNotice(err.message, "error");
-        cardRack.innerHTML = "";
-    } finally {
-        setBusyState(false);
-    }
-}
+        return response.json();
+    },
 
-async function postItem(draft) {
-    setBusyState(true);
-
-    try {
-        const res = await fetch("/api/products", {
+    async create(draft) {
+        const response = await fetch("/api/products", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
@@ -191,133 +222,213 @@ async function postItem(draft) {
             body: JSON.stringify(draft)
         });
 
-        if (!res.ok) {
-            throw new Error(await pickApiMessage(res, "Could not create product"));
+        if (!response.ok) {
+            throw new Error(await readApiErrorMessage(response, "Could not create product"));
         }
 
-        const savedItem = await res.json();
-        uiBag.catalog.push(savedItem);
-        uiBag.catalog.sort((left, right) => left.id - right.id);
-        paintCards();
+        return response.json();
+    },
+
+    async remove(productId) {
+        const response = await fetch(`/api/products/${productId}`, {
+            method: "DELETE"
+        });
+
+        if (!response.ok) {
+            throw new Error(await readApiErrorMessage(response, "Could not delete product"));
+        }
+    }
+};
+
+function syncQueryToUrl() {
+    const url = new URL(window.location.href);
+    const trimmedQuery = state.query.trim();
+
+    if (trimmedQuery) {
+        url.searchParams.set("q", trimmedQuery);
+    } else {
+        url.searchParams.delete("q");
+    }
+
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+}
+
+function hydrateQueryFromUrl() {
+    const queryFromUrl = new URL(window.location.href).searchParams.get("q");
+    if (!queryFromUrl) {
+        return;
+    }
+
+    state.query = queryFromUrl;
+    dom.searchBox.value = queryFromUrl;
+}
+
+async function loadProducts() {
+    setBusyState(true);
+    setCatalogMessage("Loading products...", "info");
+    renderLoadingCards();
+
+    try {
+        state.products = await productApi.list();
+        renderProducts();
+        setCatalogMessage("Catalog ready.", "info");
+    } catch (error) {
+        setCatalogMessage(error.message, "error");
+        dom.cardRack.innerHTML = "";
     } finally {
         setBusyState(false);
     }
 }
 
-async function trashItem(itemId, removeBtn) {
-    removeBtn.disabled = true;
+async function createProduct(draft) {
+    setBusyState(true);
 
     try {
-        const res = await fetch(`/api/products/${itemId}`, {
-            method: "DELETE"
-        });
-
-        if (!res.ok) {
-            throw new Error(await pickApiMessage(res, "Could not delete product"));
-        }
-
-        uiBag.catalog = uiBag.catalog.filter(item => item.id !== itemId);
-        paintCards();
+        const savedProduct = await productApi.create(draft);
+        state.products = [...state.products, savedProduct].sort((left, right) => left.id - right.id);
+        renderProducts();
     } finally {
-        removeBtn.disabled = false;
+        setBusyState(false);
     }
 }
 
-addForm.addEventListener("submit", async event => {
-    event.preventDefault();
+async function deleteProduct(productId, deleteButton) {
+    deleteButton.disabled = true;
 
-    const formData = new FormData(addForm);
-    const draft = {
+    try {
+        await productApi.remove(productId);
+        state.products = state.products.filter(product => product.id !== productId);
+        renderProducts();
+    } finally {
+        deleteButton.disabled = false;
+    }
+}
+
+function buildDraftFromForm(formElement) {
+    const formData = new FormData(formElement);
+
+    return {
         name: String(formData.get("name") || "").trim(),
         price: Number(formData.get("price")),
         category: String(formData.get("category") || "").trim()
     };
+}
 
-    resetFieldStates();
-    showFormMessage("");
+function buildRandomDraft() {
+    const randomName = RANDOM_NAME_POOL[Math.floor(Math.random() * RANDOM_NAME_POOL.length)];
+    const randomCategory = RANDOM_CATEGORY_POOL[Math.floor(Math.random() * RANDOM_CATEGORY_POOL.length)];
+    const randomPrice = (Math.random() * 250 + 15).toFixed(2);
+
+    return {
+        name: `${randomName} ${Math.floor(Math.random() * 900 + 100)}`,
+        category: randomCategory,
+        price: Number(randomPrice)
+    };
+}
+
+async function handleAddProduct(event) {
+    event.preventDefault();
+
+    const draft = buildDraftFromForm(dom.addForm);
+    resetFieldState();
+    setFormMessage("");
 
     const issues = validateDraft(draft);
     if (issues.length > 0) {
         issues.forEach(issue => markFieldInvalid(issue.fieldId));
-        showFormMessage(issues[0].message, "error");
-        showNotice("Please fix the highlighted fields.", "error");
+        setFormMessage(issues[0].message, "error");
+        setCatalogMessage("Please fix the highlighted fields.", "error");
 
-        const firstField = document.getElementById(issues[0].fieldId);
-        firstField?.focus();
+        const firstInvalidField = document.getElementById(issues[0].fieldId);
+        firstInvalidField?.focus();
         return;
     }
 
     try {
-        await postItem(draft);
-        addForm.reset();
-        showFormMessage("Product created successfully.", "ok");
-        showNotice("Product added.", "ok");
-    } catch (err) {
-        showFormMessage(err.message, "error");
-        showNotice(err.message, "error");
+        await createProduct(draft);
+        dom.addForm.reset();
+        setFormMessage("Product created successfully.", "ok");
+        setCatalogMessage("Product added.", "ok");
+    } catch (error) {
+        setFormMessage(error.message, "error");
+        setCatalogMessage(error.message, "error");
     }
-});
+}
 
-addForm.addEventListener("input", event => {
+function handleFormInput(event) {
     if (event.target instanceof HTMLInputElement) {
         clearFieldState(event.target);
     }
-});
+}
 
-searchBox.addEventListener("input", event => {
-    uiBag.query = event.target.value;
-    paintCards();
-    if (uiBag.query.trim()) {
-        showNotice("Filter applied.", "info");
-    } else {
-        showNotice("Showing all products.", "info");
-    }
-});
+function handleSearchInput(event) {
+    state.query = String(event.target.value || "");
+    syncQueryToUrl();
+    renderProducts();
 
-clearSearchBtn.addEventListener("click", () => {
-    uiBag.query = "";
-    searchBox.value = "";
-    paintCards();
-    showNotice("Filter cleared.", "info");
-    searchBox.focus();
-});
-
-cardRack.addEventListener("click", async event => {
-    const removeBtn = event.target.closest("button[data-id]");
-    if (!removeBtn) {
+    if (state.query.trim()) {
+        setCatalogMessage("Filter applied.", "info");
         return;
     }
 
-    const itemId = Number(removeBtn.dataset.id);
-    if (!Number.isFinite(itemId)) {
+    setCatalogMessage("Showing all products.", "info");
+}
+
+function handleClearSearch() {
+    state.query = "";
+    dom.searchBox.value = "";
+    syncQueryToUrl();
+    renderProducts();
+    setCatalogMessage("Filter cleared.", "info");
+    dom.searchBox.focus();
+}
+
+async function handleDelete(event) {
+    if (!(event.target instanceof Element)) {
+        return;
+    }
+
+    const deleteButton = event.target.closest("button[data-id]");
+    if (!deleteButton) {
+        return;
+    }
+
+    const productId = Number(deleteButton.dataset.id);
+    if (!Number.isFinite(productId)) {
         return;
     }
 
     try {
-        await trashItem(itemId, removeBtn);
-        showNotice("Product removed.", "ok");
-    } catch (err) {
-        showNotice(err.message, "error");
+        await deleteProduct(productId, deleteButton);
+        setCatalogMessage("Product removed.", "ok");
+    } catch (error) {
+        setCatalogMessage(error.message, "error");
     }
-});
+}
 
-quickAddBtn.addEventListener("click", async () => {
-    const pickName = namePool[Math.floor(Math.random() * namePool.length)];
-    const pickCategory = categoryPool[Math.floor(Math.random() * categoryPool.length)];
-    const pickPrice = (Math.random() * 250 + 15).toFixed(2);
-
-    const draft = {
-        name: `${pickName} ${Math.floor(Math.random() * 900 + 100)}`,
-        category: pickCategory,
-        price: Number(pickPrice)
-    };
-
+async function handleQuickAdd() {
     try {
-        await postItem(draft);
-        showNotice("Random product added.", "ok");
-    } catch (err) {
-        showNotice(err.message, "error");
+        await createProduct(buildRandomDraft());
+        setCatalogMessage("Random product added.", "ok");
+    } catch (error) {
+        setCatalogMessage(error.message, "error");
     }
-});
+}
 
-loadItems();
+function registerEvents() {
+    dom.addForm.addEventListener("submit", handleAddProduct);
+    dom.addForm.addEventListener("input", handleFormInput);
+    dom.searchBox.addEventListener("input", handleSearchInput);
+    dom.clearSearchBtn.addEventListener("click", handleClearSearch);
+    dom.cardRack.addEventListener("click", handleDelete);
+    dom.quickAddBtn.addEventListener("click", handleQuickAdd);
+}
+
+function initializeApplication() {
+    assertRequiredDom();
+    hydrateQueryFromUrl();
+    registerEvents();
+    loadProducts();
+}
+
+initializeApplication();

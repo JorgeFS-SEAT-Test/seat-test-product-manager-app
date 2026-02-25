@@ -1,16 +1,14 @@
 package com.seattest.products.model;
 
 import java.math.BigDecimal;
+import java.util.Objects;
 
 public class Product {
 
-    private Long id;
-    private String name;
-    private BigDecimal price;
-    private String category;
-
-    public Product() {
-    }
+    private final Long id;
+    private final String name;
+    private final BigDecimal price;
+    private final String category;
 
     public Product(Long id, String name, BigDecimal price, String category) {
         this.id = id;
@@ -23,31 +21,45 @@ public class Product {
         return id;
     }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
-
     public String getName() {
         return name;
-    }
-
-    public void setName(String name) {
-        this.name = name;
     }
 
     public BigDecimal getPrice() {
         return price;
     }
 
-    public void setPrice(BigDecimal price) {
-        this.price = price;
-    }
-
     public String getCategory() {
         return category;
     }
 
-    public void setCategory(String category) {
-        this.category = category;
+    @Override
+    public boolean equals(Object other) {
+        if (this == other) {
+            return true;
+        }
+        if (!(other instanceof Product)) {
+            return false;
+        }
+        Product that = (Product) other;
+        return Objects.equals(id, that.id)
+                && Objects.equals(name, that.name)
+                && Objects.equals(price, that.price)
+                && Objects.equals(category, that.category);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(id, name, price, category);
+    }
+
+    @Override
+    public String toString() {
+        return "Product{"
+                + "id=" + id
+                + ", name='" + name + '\''
+                + ", price=" + price
+                + ", category='" + category + '\''
+                + '}';
     }
 }

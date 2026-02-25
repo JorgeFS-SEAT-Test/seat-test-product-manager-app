@@ -65,6 +65,17 @@ textarea {
         }
     }
 
+    &__noscript {
+        width: min(1120px, calc(100% - 2rem));
+        margin: 1rem auto 0;
+        padding: 0.8rem 1rem;
+        border-radius: $radius-sm;
+        background: $danger-soft;
+        color: $danger;
+        border: 1px solid rgba(155, 44, 34, 0.45);
+        font-weight: 700;
+    }
+
     &__hero {
         width: min(1120px, calc(100% - 2rem));
         margin: 1rem auto 0;

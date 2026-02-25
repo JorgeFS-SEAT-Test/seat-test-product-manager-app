@@ -34,6 +34,16 @@ textarea:focus-visible {
 .app__skip:focus-visible {
   left: 1rem;
 }
+.app__noscript {
+  width: min(1120px, 100% - 2rem);
+  margin: 1rem auto 0;
+  padding: 0.8rem 1rem;
+  border-radius: 10px;
+  background: #f9e1de;
+  color: #9b2c22;
+  border: 1px solid rgba(155, 44, 34, 0.45);
+  font-weight: 700;
+}
 .app__hero {
   width: min(1120px, 100% - 2rem);
   margin: 1rem auto 0;
